@@ -3,10 +3,32 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import auth
 from app.core.config import settings
-from app.db.session import Base, engine
-from app.models import user  # noqa: F401
+from app.core.security import hash_password
+from app.db.session import Base, SessionLocal, engine
+from app.models.user import User
+from app.services.auth_service import get_user_by_email
 
 Base.metadata.create_all(bind=engine)
+
+
+def seed_demo_user() -> None:
+    db = SessionLocal()
+    try:
+        demo_email = "demo@ailearning.com"
+        if not get_user_by_email(db, demo_email):
+            demo_user = User(
+                name="Demo Student",
+                email=demo_email,
+                hashed_password=hash_password("DemoUser123!"),
+                is_active=True,
+            )
+            db.add(demo_user)
+            db.commit()
+    finally:
+        db.close()
+
+
+seed_demo_user()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
