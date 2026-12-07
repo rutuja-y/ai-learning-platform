@@ -9,6 +9,11 @@ from app.core.config import settings
 from app.models.document import Document
 from app.models.user import User
 from app.repositories import document_repository
+from app.services.pdf_extraction_service import (
+    DocumentExtractionError,
+    ExtractionResult,
+    extract_document_content,
+)
 
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
@@ -124,3 +129,40 @@ async def upload_user_document(
     except Exception:
         destination_path.unlink(missing_ok=True)
         raise
+
+
+def run_document_extraction(
+    db: Session,
+    document_id: str,
+    user_id: str,
+) -> ExtractionResult:
+    document = document_repository.get_document_by_id_and_user(
+        db=db,
+        document_id=document_id,
+        user_id=user_id,
+    )
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    document_repository.update_document_status(db, document, status="processing")
+
+    try:
+        return extract_document_content(
+            document_id=document.id,
+            file_path=document.file_path,
+            file_type=document.file_type,
+        )
+    except DocumentExtractionError as exc:
+        document_repository.update_document_status(
+            db,
+            document,
+            status="failed",
+            error_message=str(exc),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
