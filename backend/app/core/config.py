@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     # Module 4: Document Upload & RAG
     GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
     UPLOAD_DIR: str = "./uploads/documents"
     CHROMA_PERSIST_DIR: str = "./chroma_data"
