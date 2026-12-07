@@ -20,6 +20,11 @@ class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DeleteDocumentResponse(BaseModel):
+    message: str
+    document_id: str
+
+
 class AskQuestionRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
     document_ids: list[str] | None = Field(

@@ -1,7 +1,7 @@
 import uuid
 from pathlib import Path
 
-import pymupdf as fitz  # PyMuPDF
+import pymupdf as fitz
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -101,7 +101,6 @@ def process_document(db: Session, document: Document) -> Document:
             error_message=None,
         )
     except (DocumentExtractionError, EmbeddingGenerationError, VectorStoreError) as exc:
-        # Clean up any partial vector writes on failure
         try:
             delete_document_chunks(user_id=document.user_id, document_id=document.id)
         except VectorStoreError:
@@ -202,3 +201,69 @@ async def upload_user_document(
         raise
 
     return process_document(db=db, document=document)
+
+
+def get_user_documents(db: Session, current_user: User) -> list[Document]:
+    return document_repository.list_documents_by_user(
+        db=db,
+        user_id=str(current_user.id),
+    )
+
+
+def get_user_document(
+    db: Session,
+    document_id: str,
+    current_user: User,
+) -> Document:
+    document = document_repository.get_document_by_id_and_user(
+        db=db,
+        document_id=document_id,
+        user_id=str(current_user.id),
+    )
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+    return document
+
+
+def delete_user_document(
+    db: Session,
+    document_id: str,
+    current_user: User,
+) -> dict[str, str]:
+    document = get_user_document(
+        db=db,
+        document_id=document_id,
+        current_user=current_user,
+    )
+
+    # 1. Remove vectors from ChromaDB first so vectors are never orphaned if deletion fails
+    try:
+        delete_document_chunks(
+            user_id=str(current_user.id),
+            document_id=document.id,
+        )
+    except VectorStoreError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to remove document vectors: {exc}",
+        ) from exc
+
+    # 2. Remove physical uploaded file from disk
+    try:
+        Path(document.file_path).unlink(missing_ok=True)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to remove uploaded file from storage: {exc}",
+        ) from exc
+
+    # 3. Remove metadata record from SQLite
+    document_repository.delete_document_record(db=db, document=document)
+
+    return {
+        "message": "Document deleted successfully.",
+        "document_id": document_id,
+    }

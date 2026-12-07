@@ -7,9 +7,15 @@ from app.models.user import User
 from app.schemas.document import (
     AskQuestionRequest,
     AskQuestionResponse,
+    DeleteDocumentResponse,
     DocumentResponse,
 )
-from app.services.document_service import upload_user_document
+from app.services.document_service import (
+    delete_user_document,
+    get_user_document,
+    get_user_documents,
+    upload_user_document,
+)
 from app.services.rag_service import ask_question_over_documents
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -26,6 +32,52 @@ async def upload_document(
     current_user: User = Depends(get_current_user),
 ):
     return await upload_user_document(db=db, file=file, current_user=current_user)
+
+
+@router.get(
+    "",
+    response_model=list[DocumentResponse],
+    status_code=status.HTTP_200_OK,
+)
+def list_documents(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_user_documents(db=db, current_user=current_user)
+
+
+@router.get(
+    "/{document_id}",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_document_details(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_user_document(
+        db=db,
+        document_id=document_id,
+        current_user=current_user,
+    )
+
+
+@router.delete(
+    "/{document_id}",
+    response_model=DeleteDocumentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def delete_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return delete_user_document(
+        db=db,
+        document_id=document_id,
+        current_user=current_user,
+    )
 
 
 @router.post(
