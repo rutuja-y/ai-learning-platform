@@ -16,6 +16,14 @@ class Settings(BaseSettings):
     # CORS & Cookies
     FRONTEND_URL: str = "http://localhost:3000"
     ENVIRONMENT: str = "development"
+    
+    # Module 4: Document Upload & RAG
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    UPLOAD_DIR: str = "./uploads/documents"
+    CHROMA_PERSIST_DIR: str = "./chroma_data"
+    MAX_UPLOAD_SIZE_MB: int = 15
 
     model_config = SettingsConfigDict(
         env_file=".env",
