@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
     MIN_CHUNK_SIZE: int = 50
 
+    # Module 4: Retrieval defaults
+    RAG_TOP_K: int = 5
+    RAG_SIMILARITY_THRESHOLD: float = 0.25
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
