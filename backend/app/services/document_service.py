@@ -1,17 +1,23 @@
 import uuid
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.document import Document
 from app.models.user import User
+from app.rag.vector_store import (
+    VectorStoreError,
+    delete_document_chunks,
+    upsert_document_chunks,
+)
 from app.repositories import document_repository
+from app.services.chunking_service import chunk_extraction_result
+from app.services.embedding_service import EmbeddingGenerationError, embed_chunks
 from app.services.pdf_extraction_service import (
     DocumentExtractionError,
-    ExtractionResult,
     extract_document_content,
 )
 
@@ -62,6 +68,71 @@ def _validate_markdown_bytes(content: bytes) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Markdown file is empty.",
         )
+
+
+def process_document(db: Session, document: Document) -> Document:
+    """Run extraction, chunking, embedding, and ChromaDB storage for a document."""
+    document_repository.update_document_status(db, document, status="processing")
+
+    try:
+        extraction = extract_document_content(
+            document_id=document.id,
+            file_path=document.file_path,
+            file_type=document.file_type,
+        )
+        chunks = chunk_extraction_result(extraction)
+        if not chunks:
+            raise DocumentExtractionError(
+                "Document produced no valid text chunks after preprocessing."
+            )
+
+        embedded_chunks = embed_chunks(chunks)
+        upsert_document_chunks(
+            user_id=document.user_id,
+            document_id=document.id,
+            filename=document.filename,
+            embedded_chunks=embedded_chunks,
+        )
+
+        return document_repository.update_document_status(
+            db,
+            document,
+            status="completed",
+            error_message=None,
+        )
+    except (DocumentExtractionError, EmbeddingGenerationError, VectorStoreError) as exc:
+        # Clean up any partial vector writes on failure
+        try:
+            delete_document_chunks(user_id=document.user_id, document_id=document.id)
+        except VectorStoreError:
+            pass
+
+        document_repository.update_document_status(
+            db,
+            document,
+            status="failed",
+            error_message=str(exc),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        try:
+            delete_document_chunks(user_id=document.user_id, document_id=document.id)
+        except VectorStoreError:
+            pass
+
+        document_repository.update_document_status(
+            db,
+            document,
+            status="failed",
+            error_message="Unexpected error during document processing.",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unexpected error during document processing.",
+        ) from exc
 
 
 async def upload_user_document(
@@ -116,7 +187,7 @@ async def upload_user_document(
     destination_path.write_bytes(content)
 
     try:
-        return document_repository.create_document(
+        document = document_repository.create_document(
             db,
             document_id=document_id,
             user_id=str(current_user.id),
@@ -130,39 +201,4 @@ async def upload_user_document(
         destination_path.unlink(missing_ok=True)
         raise
 
-
-def run_document_extraction(
-    db: Session,
-    document_id: str,
-    user_id: str,
-) -> ExtractionResult:
-    document = document_repository.get_document_by_id_and_user(
-        db=db,
-        document_id=document_id,
-        user_id=user_id,
-    )
-    if not document:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found.",
-        )
-
-    document_repository.update_document_status(db, document, status="processing")
-
-    try:
-        return extract_document_content(
-            document_id=document.id,
-            file_path=document.file_path,
-            file_type=document.file_type,
-        )
-    except DocumentExtractionError as exc:
-        document_repository.update_document_status(
-            db,
-            document,
-            status="failed",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
+    return process_document(db=db, document=document)

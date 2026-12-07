@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
     UPLOAD_DIR: str = "./uploads/documents"
     CHROMA_PERSIST_DIR: str = "./chroma_data"
+    CHROMA_COLLECTION_NAME: str = "study_documents"
     MAX_UPLOAD_SIZE_MB: int = 15
 
     # Module 4: Chunking defaults
