@@ -11,6 +11,31 @@ from app.schemas.notes import (
 )
 from app.services.llm_service import generate_completion
 
+from sqlalchemy.orm import Session
+
+from app.models.note import Note
+from app.repositories import note_repository
+from app.schemas.notes import NoteCreateRequest
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.note import Note
+from app.repositories import note_repository
+from app.schemas.notes import (
+    DifficultyLevel,
+    NoteCreateRequest,
+    NoteDeleteResponse,
+    NoteListResponse,
+    NotesPurpose,
+    NoteSummaryResponse,
+    NoteUpdateRequest,
+)
+
+
+def save_note(db: Session, user_id: str, payload: NoteCreateRequest) -> Note:
+    return note_repository.create_note(db=db, user_id=user_id, payload=payload)
+
 SYSTEM_PROMPT = """You are an expert academic tutor and educational content generator.
 Your task is to generate accurate, well-organized study notes for students.
 
@@ -124,3 +149,52 @@ async def generate_notes(request: NotesGenerateRequest) -> NotesGenerateResponse
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to parse structured notes from LLM response.",
         )
+
+def save_note(db: Session, user_id: str, payload: NoteCreateRequest) -> Note:
+    return note_repository.create_note(db=db, user_id=user_id, payload=payload)
+
+
+def get_user_notes(
+    db: Session,
+    user_id: str,
+    search: str | None = None,
+    level: DifficultyLevel | None = None,
+    purpose: NotesPurpose | None = None,
+    sort: str = "updated_desc",
+) -> NoteListResponse:
+    notes = note_repository.list_notes(
+        db=db,
+        user_id=user_id,
+        search=search,
+        level=level.value if level else None,
+        purpose=purpose.value if purpose else None,
+        sort=sort,
+    )
+    summaries = [NoteSummaryResponse.model_validate(note) for note in notes]
+    return NoteListResponse(total=len(summaries), notes=summaries)
+
+
+def get_user_note_detail(db: Session, user_id: str, note_id: str) -> Note:
+    note = note_repository.get_note_by_id(db=db, user_id=user_id, note_id=note_id)
+    if not note:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Note not found.",
+        )
+    return note
+
+
+def update_user_note(
+    db: Session,
+    user_id: str,
+    note_id: str,
+    payload: NoteUpdateRequest,
+) -> Note:
+    note = get_user_note_detail(db=db, user_id=user_id, note_id=note_id)
+    return note_repository.update_note(db=db, note=note, payload=payload)
+
+
+def delete_user_note(db: Session, user_id: str, note_id: str) -> NoteDeleteResponse:
+    note = get_user_note_detail(db=db, user_id=user_id, note_id=note_id)
+    note_repository.delete_note(db=db, note=note)
+    return NoteDeleteResponse(message="Note deleted successfully.", id=note_id)

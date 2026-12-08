@@ -9,6 +9,8 @@ from app.models import document  # noqa: F401 - ensures Document table is regist
 from app.models.user import User
 from app.services.auth_service import get_user_by_email
 
+from app.models import document, note  # noqa: F401 - ensures Document and Note tables are registered
+
 Base.metadata.create_all(bind=engine)
 
 

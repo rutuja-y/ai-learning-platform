@@ -44,6 +44,16 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
+    label: "My Notes Library",
+    href: "/notes",
+    available: true,
+    icon: (
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+      </svg>
+    ),
+  },
+  {
     label: "Smart Quizzes",
     href: "/quizzes",
     available: false,
@@ -111,8 +121,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     <nav className="space-y-1">
       {NAV_ITEMS.map((item) => {
         const isActive =
-          pathname === item.href ||
-          (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+          item.href === "/notes"
+            ? pathname === "/notes" ||
+              (pathname.startsWith("/notes/") && !pathname.startsWith("/notes/generate"))
+            : pathname === item.href ||
+              (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
 
         if (!item.available) {
           return (
@@ -295,6 +308,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     className="block rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
                     AI Notes Generation
+                  </Link>
+                  <Link
+                    href="/notes"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="block rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    My Notes Library
                   </Link>
                   <button
                     type="button"
