@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -13,6 +14,7 @@ from app.schemas.document import (
 from app.services.document_service import (
     delete_user_document,
     get_user_document,
+    get_user_document_file,
     get_user_documents,
     upload_user_document,
 )
@@ -60,6 +62,28 @@ def get_document_details(
         db=db,
         document_id=document_id,
         current_user=current_user,
+    )
+
+
+@router.get(
+    "/{document_id}/content",
+    status_code=status.HTTP_200_OK,
+)
+def get_document_content(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    document, file_path, media_type = get_user_document_file(
+        db=db,
+        document_id=document_id,
+        current_user=current_user,
+    )
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=document.filename,
+        content_disposition_type="inline",
     )
 
 

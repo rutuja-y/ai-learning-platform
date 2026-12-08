@@ -24,6 +24,13 @@ from app.services.pdf_extraction_service import (
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
     ".md": "md",
+    ".txt": "txt",
+}
+
+CONTENT_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "md": "text/markdown; charset=utf-8",
+    "txt": "text/plain; charset=utf-8",
 }
 
 
@@ -49,24 +56,24 @@ def _validate_pdf_bytes(content: bytes) -> None:
         ) from exc
 
 
-def _validate_markdown_bytes(content: bytes) -> None:
+def _validate_plain_text_bytes(content: bytes, label: str) -> None:
     if b"\x00" in content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid Markdown file: binary content detected.",
+            detail=f"Invalid {label} file: binary content detected.",
         )
     try:
         decoded = content.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid Markdown file: must be UTF-8 encoded text.",
+            detail=f"Invalid {label} file: must be UTF-8 encoded text.",
         ) from exc
 
     if not decoded.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Markdown file is empty.",
+            detail=f"{label} file is empty.",
         )
 
 
@@ -151,7 +158,7 @@ async def upload_user_document(
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file type. Only PDF (.pdf) and Markdown (.md) files are allowed.",
+            detail="Unsupported file type. Only PDF (.pdf), Markdown (.md), and Text (.txt) files are allowed.",
         )
 
     file_type = ALLOWED_EXTENSIONS[extension]
@@ -174,8 +181,10 @@ async def upload_user_document(
 
     if file_type == "pdf":
         _validate_pdf_bytes(content)
+    elif file_type == "md":
+        _validate_plain_text_bytes(content, label="Markdown")
     else:
-        _validate_markdown_bytes(content)
+        _validate_plain_text_bytes(content, label="Text")
 
     document_id = str(uuid.uuid4())
     user_upload_dir = Path(settings.UPLOAD_DIR) / str(current_user.id)
@@ -228,6 +237,29 @@ def get_user_document(
     return document
 
 
+def get_user_document_file(
+    db: Session,
+    document_id: str,
+    current_user: User,
+) -> tuple[Document, Path, str]:
+    document = get_user_document(
+        db=db,
+        document_id=document_id,
+        current_user=current_user,
+    )
+    file_path = Path(document.file_path)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Uploaded file is missing from storage.",
+        )
+    media_type = CONTENT_MEDIA_TYPES.get(
+        document.file_type.lower(),
+        "application/octet-stream",
+    )
+    return document, file_path, media_type
+
+
 def delete_user_document(
     db: Session,
     document_id: str,
@@ -239,7 +271,6 @@ def delete_user_document(
         current_user=current_user,
     )
 
-    # 1. Remove vectors from ChromaDB first so vectors are never orphaned if deletion fails
     try:
         delete_document_chunks(
             user_id=str(current_user.id),
@@ -251,7 +282,6 @@ def delete_user_document(
             detail=f"Failed to remove document vectors: {exc}",
         ) from exc
 
-    # 2. Remove physical uploaded file from disk
     try:
         Path(document.file_path).unlink(missing_ok=True)
     except OSError as exc:
@@ -260,7 +290,6 @@ def delete_user_document(
             detail=f"Failed to remove uploaded file from storage: {exc}",
         ) from exc
 
-    # 3. Remove metadata record from SQLite
     document_repository.delete_document_record(db=db, document=document)
 
     return {
