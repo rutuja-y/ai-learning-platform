@@ -17,9 +17,12 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
     ENVIRONMENT: str = "development"
 
-    # Module 4: Document Upload & RAG
+    # LLM / Groq Configuration (Shared across RAG & AI Notes)
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-20b"
+    LLM_TIMEOUT_SECONDS: float = 30.0
+
+    # Module 4: Document Upload & RAG
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
     UPLOAD_DIR: str = "./uploads/documents"
     CHROMA_PERSIST_DIR: str = "./chroma_data"
