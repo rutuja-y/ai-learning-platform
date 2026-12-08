@@ -1,100 +1,95 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 
 export default function LoginPage() {
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600 lg:flex-row">
-      {/* Shared ambient glow orbs across the entire page */}
-      <div className="pointer-events-none absolute -top-32 -left-32 h-[28rem] w-[28rem] rounded-full bg-cyan-400/25 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-[28rem] w-[28rem] rounded-full bg-fuchsia-400/25 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 top-1/4 h-[28rem] w-[28rem] rounded-full bg-indigo-400/30 blur-3xl" />
-
-      {/* Subtle grid texture overlay for cohesion */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:24px_24px]" />
-
-      {/* Left Website Title & Introduction Panel */}
-      <section className="relative z-10 flex w-full flex-col justify-between p-8 text-white sm:p-12 lg:w-1/2 lg:border-r lg:border-white/15">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-white/15 text-lg font-extrabold tracking-tight shadow-lg backdrop-blur-md">
-            AI
-          </div>
-          <div>
-            <span className="block text-xl font-extrabold tracking-tight">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      {/* Top Navbar matching Home Page */}
+      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-sm font-extrabold text-white shadow-sm">
+              AI
+            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900">
               AI Learning Platform
             </span>
-            <span className="text-xs text-indigo-100">
-              Intelligent Study &amp; Revision Companion
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              Home
+            </Link>
+            <Link
+              href="/register"
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-12">
+        <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          {/* Left Website Title & Introduction */}
+          <section className="space-y-6 lg:col-span-6">
+            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1 text-xs font-semibold text-indigo-700">
+              AI-Powered Personal Study Companion
             </span>
-          </div>
+
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              Sign in to your AI Learning Platform workspace
+            </h1>
+
+            <p className="text-base leading-relaxed text-slate-600">
+              Upload your lecture PDFs, Markdown guides, or plain text notes, ask
+              citation-backed questions with Retrieval-Augmented Generation, and
+              streamline your exam revision.
+            </p>
+
+            <div className="space-y-3 pt-1">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-sm font-bold text-slate-900">
+                  Document Upload &amp; RAG Q&amp;A
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Preview `.pdf`, `.md`, and `.txt` files in-app and get answers
+                  grounded strictly in your study material with page citations.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-sm font-bold text-slate-900">
+                  Private &amp; Isolated Study Library
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Your uploaded files and indexed vector embeddings stay strictly
+                  scoped to your student account.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Login Card */}
+          <section className="flex justify-center lg:col-span-6 lg:justify-end">
+            <Suspense
+              fallback={
+                <div className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-600 shadow-xs">
+                  Loading...
+                </div>
+              }
+            >
+              <LoginForm />
+            </Suspense>
+          </section>
         </div>
-
-        {/* Website Introduction */}
-        <div className="my-8 max-w-lg space-y-5 lg:my-auto">
-          <span className="inline-block rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider backdrop-blur-md">
-            About the Platform
-          </span>
-
-          <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">
-            AI Learning Platform: Study Smarter, Not Harder
-          </h1>
-
-          <p className="text-sm leading-relaxed text-indigo-100 sm:text-base">
-            An all-in-one AI workspace built for students and self-learners.
-            Upload your lecture PDFs, generate structured study notes, ask
-            context-aware questions, and master topics through adaptive quizzes
-            and flashcards.
-          </p>
-
-          {/* Key Platform Highlights */}
-          <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <p className="text-sm font-bold">AI Notes &amp; Summaries</p>
-              <p className="mt-1 text-xs text-indigo-100">
-                Convert complex topics into clean, organized study notes.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <p className="text-sm font-bold">Document RAG Chat</p>
-              <p className="mt-1 text-xs text-indigo-100">
-                Upload PDFs and get instant answers grounded in your material.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <p className="text-sm font-bold">Smart Quizzes &amp; Flashcards</p>
-              <p className="mt-1 text-xs text-indigo-100">
-                Practice active recall with auto-generated questions.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <p className="text-sm font-bold">Personalized Learning Paths</p>
-              <p className="mt-1 text-xs text-indigo-100">
-                Track progress and follow step-by-step topic roadmaps.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-indigo-100/80">
-          Secure authentication powered by FastAPI, JWT &amp; HTTP-only cookies
-        </p>
-      </section>
-
-      {/* Right Login & Demo Access Panel (same unified background) */}
-      <section className="relative z-10 flex w-full flex-1 items-center justify-center px-4 py-10 sm:px-8 lg:w-1/2">
-        <Suspense
-          fallback={
-            <div className="rounded-xl bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-md">
-              Loading...
-            </div>
-          }
-        >
-          <LoginForm />
-        </Suspense>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
