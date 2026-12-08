@@ -1,96 +1,86 @@
+import Link from "next/link";
 import { RegisterForm } from "@/features/auth/components/RegisterForm";
 
 export default function RegisterPage() {
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600 lg:flex-row">
-      {/* Shared ambient glow orbs across the entire page */}
-      <div className="pointer-events-none absolute -top-32 -left-32 h-[28rem] w-[28rem] rounded-full bg-cyan-400/25 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-[28rem] w-[28rem] rounded-full bg-fuchsia-400/25 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 top-1/4 h-[28rem] w-[28rem] rounded-full bg-indigo-400/30 blur-3xl" />
-
-      {/* Subtle grid texture overlay for cohesion */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:24px_24px]" />
-
-      {/* Left Website Title & Onboarding Panel */}
-      <section className="relative z-10 flex w-full flex-col justify-between p-8 text-white sm:p-12 lg:w-1/2 lg:border-r lg:border-white/15">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-white/15 text-lg font-extrabold tracking-tight shadow-lg backdrop-blur-md">
-            AI
-          </div>
-          <div>
-            <span className="block text-xl font-extrabold tracking-tight">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      {/* Top Navbar matching Home Page */}
+      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-sm font-extrabold text-white shadow-sm">
+              AI
+            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900">
               AI Learning Platform
             </span>
-            <span className="text-xs text-indigo-100">
-              Intelligent Study &amp; Revision Companion
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              Home
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-12">
+        <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          {/* Left Platform Overview */}
+          <section className="space-y-6 lg:col-span-6">
+            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1 text-xs font-semibold text-indigo-700">
+              Free Student Workspace
             </span>
-          </div>
+
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              Create your AI Learning Platform account
+            </h1>
+
+            <p className="text-base leading-relaxed text-slate-600">
+              Build your personal knowledge base. Upload course materials, preview
+              your documents anytime, and ask targeted study questions backed by
+              page-level references.
+            </p>
+
+            <div className="space-y-3 pt-1">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-sm font-bold text-slate-900">
+                  Multi-Format Document Support
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Works seamlessly with PDFs, Markdown study notes, and plain text
+                  (`.txt`) files.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-sm font-bold text-slate-900">
+                  Grounded, Citation-Backed Answers
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Every AI response cites the exact document name and page number
+                  used to generate the explanation.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Registration Card */}
+          <section className="flex justify-center lg:col-span-6 lg:justify-end">
+            <RegisterForm />
+          </section>
         </div>
-
-        {/* Platform Introduction & Benefits */}
-        <div className="my-8 max-w-lg space-y-5 lg:my-auto">
-          <span className="inline-block rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider backdrop-blur-md">
-            Get Started Free
-          </span>
-
-          <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">
-            Build Your Personal AI Study Workspace
-          </h1>
-
-          <p className="text-sm leading-relaxed text-indigo-100 sm:text-base">
-            Create your account in seconds to organize lecture notes, chat with
-            uploaded PDFs using RAG, and track your mastery across every topic.
-          </p>
-
-          <div className="space-y-3 pt-2">
-            <div className="flex items-start gap-3 rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">
-                1
-              </span>
-              <div>
-                <p className="text-sm font-bold">Upload &amp; Organize Materials</p>
-                <p className="text-xs text-indigo-100">
-                  Keep all your course PDFs, summaries, and notes in one private library.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">
-                2
-              </span>
-              <div>
-                <p className="text-sm font-bold">Generate Quizzes &amp; Flashcards</p>
-                <p className="text-xs text-indigo-100">
-                  Turn any topic or document into instant practice tests and revision decks.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">
-                3
-              </span>
-              <div>
-                <p className="text-sm font-bold">Track Your Learning Progress</p>
-                <p className="text-xs text-indigo-100">
-                  Follow personalized learning paths and monitor quiz performance over time.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-indigo-100/80">
-          Your notes and documents remain private to your account
-        </p>
-      </section>
-
-      {/* Right Registration Form Panel (same unified background) */}
-      <section className="relative z-10 flex w-full flex-1 items-center justify-center px-4 py-10 sm:px-8 lg:w-1/2">
-        <RegisterForm />
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

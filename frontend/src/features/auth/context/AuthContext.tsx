@@ -8,6 +8,8 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isLoggingOut: boolean;
+  clearLoggingOut: () => void;
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
   logout: () => Promise<void>;
@@ -19,6 +21,7 @@ export const AuthContext = createContext<AuthContextValue | undefined>(undefined
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -35,7 +38,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
+  const clearLoggingOut = useCallback(() => {
+    setIsLoggingOut(false);
+  }, []);
+
   const login = useCallback(async (payload: LoginPayload) => {
+    setIsLoggingOut(false);
     const loggedInUser = await authService.login(payload);
     setUser(loggedInUser);
     return loggedInUser;
@@ -46,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setIsLoggingOut(true);
     try {
       await authService.logout();
     } finally {
@@ -59,6 +68,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         isAuthenticated: Boolean(user),
+        isLoggingOut,
+        clearLoggingOut,
         login,
         register,
         logout,
