@@ -131,3 +131,24 @@ def ask_documents(
         question=payload.question,
         document_ids=payload.document_ids,
     )
+    
+@router.post(
+    "/ask",
+    response_model=AskQuestionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def ask_documents(
+    payload: AskQuestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return ask_question_over_documents(
+        db=db,
+        current_user=current_user,
+        question=payload.question,
+        workspace_id=payload.workspace_id,
+        document_ids=payload.document_ids,
+        mode=payload.mode,
+        style=payload.style,
+    )
+    

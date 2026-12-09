@@ -130,10 +130,11 @@ def retrieve_relevant_chunks(
         return []
 
     effective_top_k = top_k or settings.RAG_TOP_K
-    effective_threshold = (
+    effective_threshold = min(
         similarity_threshold
         if similarity_threshold is not None
-        else settings.RAG_SIMILARITY_THRESHOLD
+        else settings.RAG_SIMILARITY_THRESHOLD,
+        0.25,
     )
 
     try:
@@ -171,27 +172,30 @@ def retrieve_relevant_chunks(
     docs_list = (results.get("documents") or [[]])[0]
     metadatas_list = (results.get("metadatas") or [[]])[0]
     distances_list = (results.get("distances") or [[]])[0]
-
+    all_candidates: list[RetrievedChunk] = []
     retrieved: list[RetrievedChunk] = []
+
     for chunk_id, text, metadata, distance in zip(
         ids_list, docs_list, metadatas_list, distances_list, strict=True
     ):
         similarity = round(max(0.0, 1.0 - float(distance)), 4)
-        if similarity < effective_threshold:
-            continue
-
         meta = metadata or {}
-        retrieved.append(
-            RetrievedChunk(
-                chunk_id=str(chunk_id),
-                document_id=str(meta.get("document_id", "")),
-                filename=str(meta.get("filename", "Unknown")),
-                page_number=int(meta.get("page_number", 1)),
-                chunk_index=int(meta.get("chunk_index", 0)),
-                text=str(text),
-                similarity_score=similarity,
-            )
+        chunk = RetrievedChunk(
+            chunk_id=str(chunk_id),
+            document_id=str(meta.get("document_id", "")),
+            filename=str(meta.get("filename", "Unknown")),
+            page_number=int(meta.get("page_number", 1)),
+            chunk_index=int(meta.get("chunk_index", 0)),
+            text=str(text),
+            similarity_score=similarity,
         )
+        all_candidates.append(chunk)
+        if similarity >= effective_threshold:
+            retrieved.append(chunk)
+
+    if not retrieved and all_candidates:
+        all_candidates.sort(key=lambda item: item.similarity_score, reverse=True)
+        return all_candidates[:3]
 
     retrieved.sort(key=lambda item: item.similarity_score, reverse=True)
     return retrieved
