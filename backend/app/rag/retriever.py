@@ -1,12 +1,16 @@
 from dataclasses import dataclass
 from typing import Any
 
+from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.document import Document
 from app.rag.vector_store import VectorStoreError, get_documents_collection
 from app.repositories import document_repository
 from app.services.embedding_service import EmbeddingGenerationError, embed_query
+from app.services.workspace_service import get_owned_workspace
 
 
 class RetrievalError(Exception):
@@ -28,9 +32,12 @@ def validate_user_document_ids(
     db: Session,
     user_id: str,
     document_ids: list[str],
+    workspace_id: str | None = None,
 ) -> list[str]:
-    """Verify every requested document ID belongs to the authenticated user."""
-    unique_ids = list(dict.fromkeys(doc_id.strip() for doc_id in document_ids if doc_id.strip()))
+    """Verify every requested document ID belongs to the user (and workspace if provided)."""
+    unique_ids = list(
+        dict.fromkeys(doc_id.strip() for doc_id in document_ids if doc_id.strip())
+    )
     if not unique_ids:
         return []
 
@@ -42,6 +49,10 @@ def validate_user_document_ids(
         )
         if not doc:
             raise RetrievalError(f"Document '{doc_id}' not found or access denied.")
+        if workspace_id and doc.workspace_id != workspace_id:
+            raise RetrievalError(
+                f"Document '{doc.filename}' does not belong to the active workspace."
+            )
         if doc.status != "completed":
             raise RetrievalError(
                 f"Document '{doc.filename}' is not ready for querying (status: {doc.status})."
@@ -50,28 +61,73 @@ def validate_user_document_ids(
     return unique_ids
 
 
+def _resolve_target_document_ids(
+    *,
+    db: Session | None,
+    user_id: str,
+    workspace_id: str | None,
+    document_ids: list[str] | None,
+) -> list[str] | None:
+    """Resolve the exact list of completed document IDs to query."""
+    if workspace_id:
+        if db is None:
+            raise RetrievalError("Database session is required when querying a workspace.")
+        try:
+            get_owned_workspace(db=db, workspace_id=workspace_id, user_id=str(user_id))
+        except HTTPException as exc:
+            raise RetrievalError(exc.detail) from exc
+
+        if document_ids:
+            return validate_user_document_ids(
+                db=db,
+                user_id=str(user_id),
+                document_ids=document_ids,
+                workspace_id=workspace_id,
+            )
+
+        workspace_docs = db.scalars(
+            select(Document).where(
+                Document.workspace_id == workspace_id,
+                Document.user_id == str(user_id),
+                Document.status == "completed",
+            )
+        ).all()
+        return [doc.id for doc in workspace_docs]
+
+    if document_ids:
+        if db is None:
+            raise RetrievalError("Database session is required when filtering by document_ids.")
+        return validate_user_document_ids(
+            db=db,
+            user_id=str(user_id),
+            document_ids=document_ids,
+        )
+
+    return None
+
+
 def retrieve_relevant_chunks(
     *,
     user_id: str,
     question: str,
     db: Session | None = None,
+    workspace_id: str | None = None,
     document_ids: list[str] | None = None,
     top_k: int | None = None,
     similarity_threshold: float | None = None,
 ) -> list[RetrievedChunk]:
-    """Search ChromaDB for the top relevant chunks owned by the authenticated user."""
+    """Search ChromaDB for top relevant chunks within the user's active workspace or documents."""
     if not question or not question.strip():
         raise RetrievalError("Question cannot be empty.")
 
-    validated_doc_ids: list[str] = []
-    if document_ids:
-        if db is None:
-            raise RetrievalError("Database session is required when filtering by document_ids.")
-        validated_doc_ids = validate_user_document_ids(
-            db=db,
-            user_id=str(user_id),
-            document_ids=document_ids,
-        )
+    target_doc_ids = _resolve_target_document_ids(
+        db=db,
+        user_id=str(user_id),
+        workspace_id=workspace_id,
+        document_ids=document_ids,
+    )
+    if target_doc_ids is not None and len(target_doc_ids) == 0:
+        return []
 
     effective_top_k = top_k or settings.RAG_TOP_K
     effective_threshold = (
@@ -92,11 +148,11 @@ def retrieve_relevant_chunks(
             return []
 
         where_filter: dict[str, Any]
-        if validated_doc_ids:
+        if target_doc_ids:
             where_filter = {
                 "$and": [
                     {"user_id": str(user_id)},
-                    {"document_id": {"$in": validated_doc_ids}},
+                    {"document_id": {"$in": target_doc_ids}},
                 ]
             }
         else:
@@ -139,3 +195,63 @@ def retrieve_relevant_chunks(
 
     retrieved.sort(key=lambda item: item.similarity_score, reverse=True)
     return retrieved
+
+
+def retrieve_workspace_full_context(
+    *,
+    db: Session,
+    user_id: str,
+    workspace_id: str,
+    document_ids: list[str] | None = None,
+    max_chunks: int = 45,
+) -> list[RetrievedChunk]:
+    """Retrieve all chunks in sequential reading order for full-document notes & summaries."""
+    target_doc_ids = _resolve_target_document_ids(
+        db=db,
+        user_id=str(user_id),
+        workspace_id=workspace_id,
+        document_ids=document_ids,
+    )
+    if not target_doc_ids:
+        return []
+
+    try:
+        collection = get_documents_collection()
+        if collection.count() == 0:
+            return []
+
+        results = collection.get(
+            where={
+                "$and": [
+                    {"user_id": str(user_id)},
+                    {"document_id": {"$in": target_doc_ids}},
+                ]
+            },
+            include=["documents", "metadatas"],
+        )
+    except Exception as exc:
+        raise VectorStoreError(f"ChromaDB full-context retrieval failed: {exc}") from exc
+
+    ids_list = results.get("ids") or []
+    docs_list = results.get("documents") or []
+    metadatas_list = results.get("metadatas") or []
+
+    ordered_chunks: list[RetrievedChunk] = []
+    for chunk_id, text, metadata in zip(ids_list, docs_list, metadatas_list, strict=True):
+        meta = metadata or {}
+        ordered_chunks.append(
+            RetrievedChunk(
+                chunk_id=str(chunk_id),
+                document_id=str(meta.get("document_id", "")),
+                filename=str(meta.get("filename", "Unknown")),
+                page_number=int(meta.get("page_number", 1)),
+                chunk_index=int(meta.get("chunk_index", 0)),
+                text=str(text),
+                similarity_score=1.0,
+            )
+        )
+
+    ordered_chunks.sort(
+        key=lambda item: (item.filename.lower(), item.page_number, item.chunk_index)
+    )
+    return ordered_chunks[:max_chunks]

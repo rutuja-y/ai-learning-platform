@@ -2,7 +2,14 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+import docx
+from docx.document import Document as DocxDocument
+from docx.oxml.table import CT_Tbl
+from docx.oxml.text.paragraph import CT_P
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 import pymupdf as fitz
+from pptx import Presentation
 
 
 class DocumentExtractionError(Exception):
@@ -88,6 +95,118 @@ def extract_from_pdf(document_id: str, file_path: Path) -> ExtractionResult:
     )
 
 
+def _iter_docx_blocks(doc: DocxDocument) -> list[str]:
+    """Extract paragraphs and tables from a DOCX file in exact body order."""
+    blocks: list[str] = []
+    for child in doc.element.body.iterchildren():
+        if isinstance(child, CT_P):
+            paragraph = Paragraph(child, doc)
+            text = paragraph.text.strip()
+            if text:
+                blocks.append(text)
+        elif isinstance(child, CT_Tbl):
+            table = Table(child, doc)
+            row_lines: list[str] = []
+            for row in table.rows:
+                cells = [cell.text.strip().replace("\n", " ") for cell in row.cells]
+                if any(cells):
+                    row_lines.append(" | ".join(cells))
+            if row_lines:
+                blocks.append("\n".join(row_lines))
+    return blocks
+
+
+def extract_from_docx(document_id: str, file_path: Path) -> ExtractionResult:
+    if not file_path.exists():
+        raise DocumentExtractionError("Stored DOCX file not found on disk.")
+
+    try:
+        doc = docx.Document(str(file_path))
+        blocks = _iter_docx_blocks(doc)
+    except Exception as exc:
+        raise DocumentExtractionError(f"Failed to parse DOCX content: {exc}") from exc
+
+    normalized = normalize_text("\n\n".join(blocks))
+    if len(normalized) < MIN_MEANINGFUL_CHARS:
+        raise DocumentExtractionError(
+            "DOCX file does not contain enough meaningful extractable text."
+        )
+
+    return ExtractionResult(
+        document_id=document_id,
+        file_type="docx",
+        total_pages=1,
+        pages=[ExtractedPage(page_number=1, text=normalized)],
+    )
+
+
+def extract_from_pptx(document_id: str, file_path: Path) -> ExtractionResult:
+    if not file_path.exists():
+        raise DocumentExtractionError("Stored PPTX file not found on disk.")
+
+    extracted_slides: list[ExtractedPage] = []
+    total_meaningful_chars = 0
+
+    try:
+        prs = Presentation(str(file_path))
+        total_slides = len(prs.slides)
+        if total_slides == 0:
+            raise DocumentExtractionError("PPTX presentation contains 0 slides.")
+
+        for slide_index, slide in enumerate(prs.slides):
+            slide_parts: list[str] = []
+
+            for shape in slide.shapes:
+                if shape.has_text_frame:
+                    paragraphs = [
+                        p.text.strip()
+                        for p in shape.text_frame.paragraphs
+                        if p.text.strip()
+                    ]
+                    if paragraphs:
+                        slide_parts.append("\n".join(paragraphs))
+
+                if shape.has_table:
+                    row_lines: list[str] = []
+                    for row in shape.table.rows:
+                        cells = [cell.text.strip().replace("\n", " ") for cell in row.cells]
+                        if any(cells):
+                            row_lines.append(" | ".join(cells))
+                    if row_lines:
+                        slide_parts.append("\n".join(row_lines))
+
+            if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+                notes_text = slide.notes_slide.notes_text_frame.text.strip()
+                if notes_text:
+                    slide_parts.append(f"Speaker Notes:\n{notes_text}")
+
+            normalized = normalize_text("\n\n".join(slide_parts))
+            if normalized:
+                total_meaningful_chars += len(normalized)
+                extracted_slides.append(
+                    ExtractedPage(
+                        page_number=slide_index + 1,
+                        text=normalized,
+                    )
+                )
+    except DocumentExtractionError:
+        raise
+    except Exception as exc:
+        raise DocumentExtractionError(f"Failed to parse PPTX content: {exc}") from exc
+
+    if total_meaningful_chars < MIN_MEANINGFUL_CHARS:
+        raise DocumentExtractionError(
+            "PPTX presentation contains no meaningful extractable text."
+        )
+
+    return ExtractionResult(
+        document_id=document_id,
+        file_type="pptx",
+        total_pages=total_slides,
+        pages=extracted_slides,
+    )
+
+
 def extract_from_text_file(
     document_id: str,
     file_path: Path,
@@ -128,6 +247,10 @@ def extract_document_content(
 
     if normalized_type == "pdf":
         return extract_from_pdf(document_id=document_id, file_path=path)
+    if normalized_type == "docx":
+        return extract_from_docx(document_id=document_id, file_path=path)
+    if normalized_type == "pptx":
+        return extract_from_pptx(document_id=document_id, file_path=path)
     if normalized_type in {"md", "txt"}:
         return extract_from_text_file(
             document_id=document_id,

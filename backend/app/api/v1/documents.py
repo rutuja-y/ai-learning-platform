@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -29,11 +29,17 @@ router = APIRouter(prefix="/documents", tags=["Documents"])
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_document(
+    workspace_id: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return await upload_user_document(db=db, file=file, current_user=current_user)
+    return await upload_user_document(
+        db=db,
+        file=file,
+        current_user=current_user,
+        workspace_id=workspace_id,
+    )
 
 
 @router.get(
@@ -42,10 +48,15 @@ async def upload_document(
     status_code=status.HTTP_200_OK,
 )
 def list_documents(
+    workspace_id: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_user_documents(db=db, current_user=current_user)
+    return get_user_documents(
+        db=db,
+        current_user=current_user,
+        workspace_id=workspace_id,
+    )
 
 
 @router.get(
