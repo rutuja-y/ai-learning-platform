@@ -1,12 +1,8 @@
-import io
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
-import docx
 import pymupdf as fitz
 from fastapi import HTTPException, UploadFile, status
-from pptx import Presentation
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,23 +20,15 @@ from app.services.pdf_extraction_service import (
     DocumentExtractionError,
     extract_document_content,
 )
-from app.services.workspace_service import (
-    MAX_FILES_PER_WORKSPACE,
-    get_owned_workspace,
-)
 
 ALLOWED_EXTENSIONS = {
     ".pdf": "pdf",
-    ".docx": "docx",
-    ".pptx": "pptx",
     ".md": "md",
     ".txt": "txt",
 }
 
 CONTENT_MEDIA_TYPES = {
     "pdf": "application/pdf",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "md": "text/markdown; charset=utf-8",
     "txt": "text/plain; charset=utf-8",
 }
@@ -65,47 +53,6 @@ def _validate_pdf_bytes(content: bytes) -> None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Corrupted or unreadable PDF file.",
-        ) from exc
-
-
-def _validate_docx_bytes(content: bytes) -> None:
-    try:
-        doc = docx.Document(io.BytesIO(content))
-        has_paragraphs = any(p.text.strip() for p in doc.paragraphs)
-        has_tables = any(
-            cell.text.strip()
-            for table in doc.tables
-            for row in table.rows
-            for cell in row.cells
-        )
-        if not has_paragraphs and not has_tables:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="DOCX document contains no readable text.",
-            )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Corrupted or unreadable DOCX file.",
-        ) from exc
-
-
-def _validate_pptx_bytes(content: bytes) -> None:
-    try:
-        prs = Presentation(io.BytesIO(content))
-        if len(prs.slides) < 1:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="PPTX presentation contains no slides.",
-            )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Corrupted or unreadable PPTX file.",
         ) from exc
 
 
@@ -198,28 +145,7 @@ async def upload_user_document(
     db: Session,
     file: UploadFile,
     current_user: User,
-    workspace_id: str,
 ) -> Document:
-    workspace = get_owned_workspace(
-        db=db,
-        workspace_id=workspace_id,
-        user_id=str(current_user.id),
-    )
-
-    current_count = document_repository.count_documents_by_workspace(
-        db=db,
-        user_id=str(current_user.id),
-        workspace_id=workspace.id,
-    )
-    if current_count >= MAX_FILES_PER_WORKSPACE:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Workspace limit reached: maximum {MAX_FILES_PER_WORKSPACE} files "
-                "allowed per workspace. Delete a file or create a new workspace."
-            ),
-        )
-
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -232,10 +158,7 @@ async def upload_user_document(
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Unsupported file type. Allowed formats: "
-                "PDF (.pdf), Word (.docx), PowerPoint (.pptx), Markdown (.md), and Text (.txt)."
-            ),
+            detail="Unsupported file type. Only PDF (.pdf), Markdown (.md), and Text (.txt) files are allowed.",
         )
 
     file_type = ALLOWED_EXTENSIONS[extension]
@@ -258,10 +181,6 @@ async def upload_user_document(
 
     if file_type == "pdf":
         _validate_pdf_bytes(content)
-    elif file_type == "docx":
-        _validate_docx_bytes(content)
-    elif file_type == "pptx":
-        _validate_pptx_bytes(content)
     elif file_type == "md":
         _validate_plain_text_bytes(content, label="Markdown")
     else:
@@ -280,15 +199,12 @@ async def upload_user_document(
             db,
             document_id=document_id,
             user_id=str(current_user.id),
-            workspace_id=workspace.id,
             filename=safe_original_name,
             file_path=destination_path.as_posix(),
             file_type=file_type,
             file_size=file_size,
             status="uploaded",
         )
-        workspace.updated_at = datetime.now(timezone.utc)
-        db.commit()
     except Exception:
         destination_path.unlink(missing_ok=True)
         raise
@@ -296,23 +212,7 @@ async def upload_user_document(
     return process_document(db=db, document=document)
 
 
-def get_user_documents(
-    db: Session,
-    current_user: User,
-    workspace_id: str | None = None,
-) -> list[Document]:
-    if workspace_id:
-        get_owned_workspace(
-            db=db,
-            workspace_id=workspace_id,
-            user_id=str(current_user.id),
-        )
-        return document_repository.list_documents_by_workspace(
-            db=db,
-            user_id=str(current_user.id),
-            workspace_id=workspace_id,
-        )
-
+def get_user_documents(db: Session, current_user: User) -> list[Document]:
     return document_repository.list_documents_by_user(
         db=db,
         user_id=str(current_user.id),

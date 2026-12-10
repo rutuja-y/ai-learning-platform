@@ -1,8 +1,6 @@
-import io
 from pathlib import Path
 from types import SimpleNamespace
 
-import docx
 import pymupdf as fitz
 import pytest
 from fastapi.testclient import TestClient
@@ -35,15 +33,6 @@ def _build_sample_pdf_bytes(pages_text: list[str]) -> bytes:
     pdf_bytes = doc.tobytes()
     doc.close()
     return pdf_bytes
-
-
-def _build_sample_docx_bytes(paragraphs: list[str]) -> bytes:
-    doc = docx.Document()
-    for text in paragraphs:
-        doc.add_paragraph(text)
-    buffer = io.BytesIO()
-    doc.save(buffer)
-    return buffer.getvalue()
 
 
 @pytest.fixture()
@@ -106,17 +95,10 @@ def _register_and_login(client: TestClient, name: str, email: str) -> None:
     assert login.status_code == 200
 
 
-def _create_workspace(client: TestClient, title: str = "Test Workspace") -> str:
-    res = client.post("/api/v1/workspaces", json={"title": title})
-    assert res.status_code == 201
-    return res.json()["id"]
-
-
 def test_unauthenticated_upload_returns_401(isolated_env):
     with TestClient(app) as client:
         res = client.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": "00000000-0000-0000-0000-000000000000"},
             files={"file": ("notes.txt", b"Sample study notes content.", "text/plain")},
         )
         assert res.status_code == 401
@@ -125,12 +107,10 @@ def test_unauthenticated_upload_returns_401(isolated_env):
 def test_upload_validation_rejects_invalid_and_empty_files(isolated_env):
     with TestClient(app) as client:
         _register_and_login(client, "Student One", "student1@example.com")
-        workspace_id = _create_workspace(client, "Validation Workspace")
 
         # Unsupported file extension
         bad_ext = client.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": workspace_id},
             files={"file": ("image.png", b"\x89PNG\r\n", "image/png")},
         )
         assert bad_ext.status_code == 400
@@ -138,7 +118,6 @@ def test_upload_validation_rejects_invalid_and_empty_files(isolated_env):
         # Spoofed PDF header
         fake_pdf = client.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": workspace_id},
             files={"file": ("fake.pdf", b"Not actually a PDF", "application/pdf")},
         )
         assert fake_pdf.status_code == 400
@@ -147,7 +126,6 @@ def test_upload_validation_rejects_invalid_and_empty_files(isolated_env):
         blank_pdf_bytes = _build_sample_pdf_bytes([""])
         blank_pdf = client.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": workspace_id},
             files={"file": ("blank.pdf", blank_pdf_bytes, "application/pdf")},
         )
         assert blank_pdf.status_code == 422
@@ -160,24 +138,14 @@ def test_end_to_end_rag_and_cross_user_isolation(isolated_env):
             "Page 2: Database normalization organizes tables into 1NF, 2NF, and 3NF to eliminate redundancy.",
         ]
     )
-    docx_bytes = _build_sample_docx_bytes(
-        [
-            "Distributed Consensus Algorithms",
-            "Proof of Stake selects block validators proportionally to their locked stake.",
-        ]
-    )
 
     with TestClient(app) as student_a, TestClient(app) as student_b:
         _register_and_login(student_a, "Student A", "studenta@example.com")
         _register_and_login(student_b, "Student B", "studentb@example.com")
 
-        ws_a = _create_workspace(student_a, "DBMS & Blockchain")
-        _create_workspace(student_b, "Student B Workspace")
-
-        # 1. Student A uploads PDF, Text, and DOCX files (3 files max per workspace)
+        # 1. Student A uploads PDF, Markdown, and Text files
         upload_pdf = student_a.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": ws_a},
             files={"file": ("DBMS_Notes.pdf", pdf_bytes, "application/pdf")},
         )
         assert upload_pdf.status_code == 201
@@ -187,7 +155,6 @@ def test_end_to_end_rag_and_cross_user_isolation(isolated_env):
 
         upload_txt = student_a.post(
             "/api/v1/documents/upload",
-            data={"workspace_id": ws_a},
             files={
                 "file": (
                     "OS_Summary.txt",
@@ -199,48 +166,17 @@ def test_end_to_end_rag_and_cross_user_isolation(isolated_env):
         assert upload_txt.status_code == 201
         assert upload_txt.json()["status"] == "completed"
 
-        upload_docx = student_a.post(
-            "/api/v1/documents/upload",
-            data={"workspace_id": ws_a},
-            files={
-                "file": (
-                    "Consensus_Notes.docx",
-                    docx_bytes,
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                )
-            },
-        )
-        assert upload_docx.status_code == 201
-        assert upload_docx.json()["status"] == "completed"
-
-        # 4th upload in the same workspace is rejected with 400
-        upload_fourth = student_a.post(
-            "/api/v1/documents/upload",
-            data={"workspace_id": ws_a},
-            files={
-                "file": (
-                    "Extra_Notes.md",
-                    b"# Extra Notes\nThis exceeds the 3-file workspace limit.",
-                    "text/markdown",
-                )
-            },
-        )
-        assert upload_fourth.status_code == 400
-
         # 2. Student A previews uploaded content
         preview_res = student_a.get(f"/api/v1/documents/{doc_id}/content")
         assert preview_res.status_code == 200
         assert preview_res.headers["content-type"].startswith("application/pdf")
 
-        # 3. Student A asks a grounded question and receives citations without page numbers
+        # 3. Student A asks a grounded question and receives page citations
         ask_res = student_a.post(
             "/api/v1/documents/ask",
             json={
                 "question": "How does database normalization reduce redundancy?",
-                "workspace_id": ws_a,
                 "document_ids": [doc_id],
-                "mode": "qa",
-                "style": "beginner",
             },
         )
         assert ask_res.status_code == 200
@@ -249,21 +185,10 @@ def test_end_to_end_rag_and_cross_user_isolation(isolated_env):
         assert len(ask_data["sources"]) >= 1
         assert all(src["document_id"] == doc_id for src in ask_data["sources"])
         assert ask_data["sources"][0]["filename"] == "DBMS_Notes.pdf"
-        assert "page_number" not in ask_data["sources"][0]
+        assert ask_data["sources"][0]["page_number"] == 2
 
-        # 4. Workspace chat history persists user and assistant messages
-        history_res = student_a.get(f"/api/v1/workspaces/{ws_a}/messages")
-        assert history_res.status_code == 200
-        history_items = history_res.json()
-        assert len(history_items) == 2
-        assert history_items[0]["role"] == "user"
-        assert history_items[1]["role"] == "assistant"
-        assert history_items[1]["sources"][0]["filename"] == "DBMS_Notes.pdf"
-
-        # 5. Student B cannot see, preview, query, or delete Student A's workspace or document
+        # 4. Student B cannot see, preview, query, or delete Student A's document
         assert student_b.get("/api/v1/documents").json() == []
-        assert student_b.get(f"/api/v1/workspaces/{ws_a}").status_code == 404
-        assert student_b.get(f"/api/v1/workspaces/{ws_a}/messages").status_code == 404
         assert student_b.get(f"/api/v1/documents/{doc_id}").status_code == 404
         assert student_b.get(f"/api/v1/documents/{doc_id}/content").status_code == 404
         assert student_b.delete(f"/api/v1/documents/{doc_id}").status_code == 404
@@ -272,12 +197,12 @@ def test_end_to_end_rag_and_cross_user_isolation(isolated_env):
             "/api/v1/documents/ask",
             json={
                 "question": "What is normalization?",
-                "workspace_id": ws_a,
+                "document_ids": [doc_id],
             },
         )
         assert cross_ask.status_code == 404
 
-        # 6. Student A deletes the PDF and verifies metadata, file, and vectors are removed
+        # 5. Student A deletes the PDF and verifies metadata, file, and vectors are removed
         del_res = student_a.delete(f"/api/v1/documents/{doc_id}")
         assert del_res.status_code == 200
 

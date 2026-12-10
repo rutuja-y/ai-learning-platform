@@ -14,9 +14,8 @@ export function DocumentPreviewModal({
   document,
   onClose,
 }: DocumentPreviewModalProps) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
-  const [isBinaryOffice, setIsBinaryOffice] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,23 +27,16 @@ export function DocumentPreviewModal({
 
     setIsLoading(true);
     setError(null);
-    setBlobUrl(null);
+    setPdfUrl(null);
     setTextContent(null);
-    setIsBinaryOffice(false);
-
-    const ext = document.file_type.toLowerCase();
 
     documentService
       .fetchDocumentBlob(document.id)
       .then(async (blob) => {
         if (!active) return;
-        if (ext === "pdf") {
+        if (document.file_type.toLowerCase() === "pdf") {
           objectUrl = URL.createObjectURL(blob);
-          setBlobUrl(objectUrl);
-        } else if (ext === "docx" || ext === "pptx") {
-          objectUrl = URL.createObjectURL(blob);
-          setBlobUrl(objectUrl);
-          setIsBinaryOffice(true);
+          setPdfUrl(objectUrl);
         } else {
           const rawText = await blob.text();
           if (active) setTextContent(rawText);
@@ -130,31 +122,12 @@ export function DocumentPreviewModal({
             </div>
           )}
 
-          {!isLoading && !error && blobUrl && !isBinaryOffice && (
+          {!isLoading && !error && pdfUrl && (
             <iframe
-              src={blobUrl}
+              src={pdfUrl}
               title={document.filename}
               className="h-full w-full rounded-xl border border-slate-200 bg-white"
             />
-          )}
-
-          {!isLoading && !error && blobUrl && isBinaryOffice && (
-            <div className="flex h-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center">
-              <p className="text-base font-bold text-slate-900">
-                {document.filename}
-              </p>
-              <p className="mt-1 max-w-md text-xs text-slate-500">
-                Inline browser preview is not available for .{document.file_type} files,
-                but the text has been extracted and indexed for your Study Assistant.
-              </p>
-              <a
-                href={blobUrl}
-                download={document.filename}
-                className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                Download Original File
-              </a>
-            </div>
           )}
 
           {!isLoading && !error && textContent !== null && (

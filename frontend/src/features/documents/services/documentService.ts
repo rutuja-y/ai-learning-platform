@@ -2,76 +2,15 @@ import { apiRequest } from "@/lib/api/client";
 import {
   AskQuestionRequest,
   AskQuestionResponse,
-  CreateWorkspacePayload,
   DeleteDocumentResponse,
-  PersistedChatMessage,
   StudyDocument,
-  UpdateWorkspacePayload,
-  Workspace,
 } from "../types/document";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export const documentService = {
-  // Workspaces
-  listWorkspaces(): Promise<Workspace[]> {
-    return apiRequest<Workspace[]>("/workspaces", {
-      method: "GET",
-    });
-  },
-
-  createWorkspace(payload: CreateWorkspacePayload): Promise<Workspace> {
-    return apiRequest<Workspace>("/workspaces", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  updateWorkspace(
-    workspaceId: string,
-    payload: UpdateWorkspacePayload
-  ): Promise<Workspace> {
-    return apiRequest<Workspace>(`/workspaces/${workspaceId}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  deleteWorkspace(
-    workspaceId: string
-  ): Promise<{ message: string; workspace_id: string }> {
-    return apiRequest<{ message: string; workspace_id: string }>(
-      `/workspaces/${workspaceId}`,
-      {
-        method: "DELETE",
-      }
-    );
-  },
-
-  listWorkspaceMessages(workspaceId: string): Promise<PersistedChatMessage[]> {
-    return apiRequest<PersistedChatMessage[]>(
-      `/workspaces/${workspaceId}/messages`,
-      {
-        method: "GET",
-      }
-    );
-  },
-
-  clearWorkspaceMessages(
-    workspaceId: string
-  ): Promise<{ message: string; workspace_id: string }> {
-    return apiRequest<{ message: string; workspace_id: string }>(
-      `/workspaces/${workspaceId}/messages`,
-      {
-        method: "DELETE",
-      }
-    );
-  },
-
-  // Documents
-  uploadDocument(file: File, workspaceId: string): Promise<StudyDocument> {
+  uploadDocument(file: File): Promise<StudyDocument> {
     const formData = new FormData();
-    formData.append("workspace_id", workspaceId);
     formData.append("file", file);
 
     return apiRequest<StudyDocument>("/documents/upload", {
@@ -80,11 +19,8 @@ export const documentService = {
     });
   },
 
-  listDocuments(workspaceId?: string): Promise<StudyDocument[]> {
-    const query = workspaceId
-      ? `?workspace_id=${encodeURIComponent(workspaceId)}`
-      : "";
-    return apiRequest<StudyDocument[]>(`/documents${query}`, {
+  listDocuments(): Promise<StudyDocument[]> {
+    return apiRequest<StudyDocument[]>("/documents", {
       method: "GET",
     });
   },

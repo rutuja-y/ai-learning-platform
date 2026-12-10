@@ -21,15 +21,9 @@ class Document(Base):
         index=True,
         nullable=False,
     )
-    workspace_id: Mapped[str | None] = mapped_column(
-        String(36),
-        ForeignKey("workspaces.id", ondelete="CASCADE"),
-        index=True,
-        nullable=True,
-    )
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)
-    file_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    file_type: Mapped[str] = mapped_column(String(20), nullable=False)  # "pdf" or "md"
     file_size: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(
         String(20),
