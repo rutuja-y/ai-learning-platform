@@ -77,7 +77,7 @@ export function DocumentList({
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
           <p className="text-sm font-medium text-slate-700">No documents uploaded yet</p>
           <p className="mt-1 text-xs text-slate-500">
-            Upload a PDF, Markdown, or Text file above to begin asking questions.
+            Upload a PDF, DOCX, PPTX, Markdown, or Text file above to begin.
           </p>
         </div>
       )}
