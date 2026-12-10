@@ -39,7 +39,29 @@ Stores metadata and processing status for uploaded study documents (`pdf`, `md`,
 
 ---
 
-## 3. ChromaDB Vector Collection (Module 4 — Completed)
+## 3. `notes` Table (Module 3 — Completed)
+
+Stores AI-generated and user-edited study notes owned by individual students.
+
+| Column          | SQLAlchemy Type           | Constraints                                   | Description                                                                      |
+| --------------- | ------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `id`            | `String(36)`              | `PRIMARY KEY`                                 | UUIDv4 note identifier                                                           |
+| `user_id`       | `String(36)`              | `FOREIGN KEY (users.id)`, `INDEX`, `NOT NULL` | Owner of the note (`ON DELETE CASCADE`)                                          |
+| `title`         | `String(255)`             | `NOT NULL`                                    | Note title                                                                       |
+| `topic`         | `String(200)`             | `INDEX`, `NOT NULL`                           | Study topic subject                                                              |
+| `introduction`  | `Text`                    | `NOT NULL`                                    | Introductory overview                                                            |
+| `sections`      | `JSON`                    | `NOT NULL`                                    | Array of `{"heading": str, "content": str}` objects                              |
+| `key_takeaways` | `JSON`                    | `NOT NULL`                                    | Array of summary takeaway strings                                                |
+| `conclusion`    | `Text`                    | `NOT NULL`                                    | Concluding summary                                                               |
+| `level`         | `String(30)`              | `NOT NULL`                                    | Difficulty level (`beginner`, `intermediate`, `advanced`)                        |
+| `length`        | `String(30)`              | `NOT NULL`                                    | Target length (`short`, `medium`, `detailed`)                                    |
+| `purpose`       | `String(50)`              | `NOT NULL`                                    | Study purpose (`exam_preparation`, `conceptual_understanding`, `quick_revision`) |
+| `created_at`    | `DateTime(timezone=True)` | `NOT NULL`                                    | UTC timestamp when the note was saved                                            |
+| `updated_at`    | `DateTime(timezone=True)` | `NOT NULL`                                    | UTC timestamp when the note was last modified                                    |
+
+---
+
+## 4. ChromaDB Vector Collection (Module 4 — Completed)
 
 - **Collection Name:** `study_documents`
 - **Persistence Directory:** `backend/chroma_data/` (ignored by Git)
@@ -58,9 +80,9 @@ Stores metadata and processing status for uploaded study documents (`pdf`, `md`,
 
 ---
 
-## 4. Foreign Key Convention for Upcoming Tables
+## 5. Foreign Key Convention for Upcoming Tables
 
-All user-owned tables (`notes`, `quizzes`, `flashcards`, `learning_paths`, `exam_papers`) must include a `user_id` foreign key pointing to `users.id`:
+All user-owned tables (`quizzes`, `flashcards`, `learning_paths`, `exam_papers`) must include a `user_id` foreign key pointing to `users.id`:
 
 ```python
 from sqlalchemy import ForeignKey, String
