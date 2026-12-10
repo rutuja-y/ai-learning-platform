@@ -40,11 +40,11 @@ class AskQuestionRequest(BaseModel):
     )
     mode: StudyMode = Field(
         default="qa",
-        description="Study assistant mode (qa, quick_summary, detailed_notes, important_concepts, exam_revision, chapter_summary).",
+        description="Study assistant mode.",
     )
     style: ExplanationStyle = Field(
         default="intermediate",
-        description="Explanation level/style (beginner, intermediate, advanced, example_based, analogy_based).",
+        description="Explanation level/style.",
     )
 
 

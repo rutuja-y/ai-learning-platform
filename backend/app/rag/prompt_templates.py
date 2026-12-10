@@ -67,9 +67,12 @@ Strict rules:
 2. If the provided excerpts do not contain enough information to fulfill the request, respond clearly with:
    "The uploaded study materials do not contain enough information to answer this question."
 3. NEVER mention or include page numbers or slide numbers in your response.
-4. Reference the source document filename naturally when helpful, without page numbers.
-5. Follow the requested Study Mode and Explanation Style instructions precisely."""
-
+4. Do NOT add a separate "Source:" line at the top or bottom of your answer (the interface displays source badges automatically).
+5. Write in clean, natural, easy-to-read formatting:
+   - Do NOT use horizontal rule dividers (---).
+   - Do NOT use raw LaTeX backslashes like \\( ... \\), \\[ ... \\], or \\dfrac. Write formulas in clean, plain readable notation (for example: P(i) = S_i / S_total).
+   - Use simple, clean headings and bullet points without excessive punctuation.
+6. Follow the requested Study Mode and Explanation Style instructions precisely."""
 
 def build_rag_user_prompt(
     *,
